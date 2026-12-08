@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Weerstand van een draad</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&display=swap">
+<style>
+:root{
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+  --bg:#f3f1ec; --panel:#fffdf9; --ink:#1d2330; --muted:#667085; --line:#ddd8cc;
+  --accent:#b8501f; --accent2:#1f6f8b; --stage:#1b2433; --stage-ink:#dfe8f5; --electron:#bfe3ff;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#12161e; --panel:#1a202b; --ink:#e8ecf3; --muted:#9aa4b5; --line:#2c3545;
+    --accent:#f0905a; --accent2:#6ec1de; --stage:#0d1119; --stage-ink:#dfe8f5; --electron:#bfe3ff;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#12161e; --panel:#1a202b; --ink:#e8ecf3; --muted:#9aa4b5; --line:#2c3545;
+  --accent:#f0905a; --accent2:#6ec1de; --stage:#0d1119; --stage-ink:#dfe8f5; --electron:#bfe3ff;
+}
+*{box-sizing:inherit}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:"Instrument Sans",system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.45}
+.wrap{max-width:900px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:1.5rem;margin:0 0 4px;font-weight:600}
+.sub{color:var(--muted);margin:0 0 16px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px}
+#stage{display:block;width:100%;height:300px;border-radius:12px;background:var(--stage)}
+.formula{display:flex;flex-wrap:wrap;align-items:center;gap:10px 28px;justify-content:space-between}
+.eq{font-family:"STIX Two Text",Georgia,"Times New Roman",serif;font-size:1.9rem;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.eq i{font-style:italic}
+.frac{display:inline-flex;flex-direction:column;align-items:center;line-height:1.15}
+.frac>span:first-child{border-bottom:1.5px solid currentColor;padding:0 6px 2px}
+.frac>span:last-child{padding:2px 6px 0}
+.c-r{color:var(--accent)} .c-l{color:var(--accent2)}
+.subst{font-family:"STIX Two Text",Georgia,serif;font-size:1.15rem;color:var(--muted);margin-top:8px}
+.result{text-align:right}
+.result .big{font-size:2.3rem;font-weight:600;color:var(--accent);line-height:1.1;font-variant-numeric:tabular-nums}
+.result .small{color:var(--muted);font-size:.9rem}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--line);background:transparent;color:var(--ink);font:inherit;font-size:.9rem;padding:6px 12px;border-radius:999px;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+.chip:hover{border-color:var(--accent)}
+.chip[aria-pressed="true"]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,transparent)}
+.chip .sw{width:12px;height:12px;border-radius:50%;display:inline-block}
+.chip small{color:var(--muted)}
+.row{display:grid;grid-template-columns:1fr auto;gap:6px 14px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.row:first-of-type{border-top:0}
+.row label.t{font-weight:500}
+.row label.t span{color:var(--muted);font-weight:400}
+.row input[type=range]{grid-column:1/2;width:100%;accent-color:var(--accent)}
+.numbox{grid-column:2/3;grid-row:1/3;display:flex;align-items:center;gap:6px}
+.numbox input{width:96px;font:inherit;padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);text-align:right}
+.numbox input:focus-visible,.chip:focus-visible,input[type=range]:focus-visible{outline:2px solid var(--accent2);outline-offset:2px}
+.numbox input.bad{border-color:#d33}
+.unit{color:var(--muted);min-width:64px;font-size:.9rem}
+.note{color:var(--muted);font-size:.85rem;margin:6px 0 0}
+@media (max-width:560px){.eq{font-size:1.5rem}.result{text-align:left}.numbox input{width:84px}.unit{min-width:50px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Weerstand van een draad</h1>
+  <p class="sub">Verander de draad en zie hoe de weerstand meebeweegt.</p>
+
+  <div class="panel" style="padding:0;overflow:hidden"><canvas id="stage" aria-label="Animatie van een draad met stromende elektronen"></canvas></div>
+
+  <div class="panel">
+    <div class="formula">
+      <div>
+        <div class="eq" aria-label="R is gelijk aan rho maal l gedeeld door A">
+          <span class="c-r"><i>R</i></span> =
+          <span class="frac"><span><i>ρ</i> · <i>l</i></span><span><i>A</i></span></span>
+        </div>
+        <div class="subst" id="subst"></div>
+      </div>
+      <div class="result">
+        <div class="big" id="rbig"></div>
+        <div class="small" id="rsmall"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div style="font-weight:500;margin-bottom:8px">Kies een materiaal <span style="color:var(--muted);font-weight:400">(soortelijke weerstand bij 20 °C)</span></div>
+    <div class="chips" id="chips"></div>
+  </div>
+
+  <div class="panel">
+    <div class="row">
+      <label class="t" for="r-s"><i>ρ</i> soortelijke weerstand <span>(in 10⁻⁸ Ω·m)</span></label>
+      <input type="range" id="r-s" min="1" max="120" step="0.01">
+      <div class="numbox"><input type="number" id="r-n" step="any" min="0.001" inputmode="decimal" aria-label="Soortelijke weerstand in 10 tot de min 8 ohm meter"><span class="unit">10⁻⁸ Ω·m</span></div>
+    </div>
+    <div class="row">
+      <label class="t" for="l-s"><i>l</i> lengte <span>(in m)</span></label>
+      <input type="range" id="l-s" min="0.1" max="10" step="0.1">
+      <div class="numbox"><input type="number" id="l-n" step="any" min="0.001" inputmode="decimal" aria-label="Lengte in meter"><span class="unit">m</span></div>
+    </div>
+    <div class="row">
+      <label class="t" for="a-s"><i>A</i> doorsnede <span>(in mm²)</span></label>
+      <input type="range" id="a-s" min="0.05" max="10" step="0.05">
+      <div class="numbox"><input type="number" id="a-n" step="any" min="0.001" inputmode="decimal" aria-label="Doorsnede in vierkante millimeter"><span class="unit">mm²</span></div>
+    </div>
+    <p class="note">Je kunt ook buiten het bereik van de schuifjes rekenen door een waarde in te typen. De animatie gaat uit van een vaste spanning van 1,0 V: hoe kleiner de weerstand, hoe sneller de elektronen stromen.</p>
+  </div>
+</div>
+
+<script>
+(function(){
+  var MATS=[
+    {n:"Zilver",r:1.59,c:"#d9dde3"},{n:"Koper",r:1.68,c:"#c8743a"},{n:"Goud",r:2.44,c:"#e0b43a"},
+    {n:"Aluminium",r:2.65,c:"#aeb6c2"},{n:"Wolfraam",r:5.6,c:"#7d8794"},{n:"IJzer",r:9.7,c:"#8a8f98"},
+    {n:"Platina",r:10.6,c:"#c3c8d0"},{n:"Constantaan",r:49,c:"#b58a62"},{n:"Nichroom",r:110,c:"#6f7782"}
+  ];
+  var S={r:1.68,l:2,a:1,color:"#c8743a",mat:"Koper"};
+  var $=function(id){return document.getElementById(id)};
+  var nf=function(x,d){return x.toLocaleString("nl-NL",{maximumFractionDigits:d==null?3:d})};
+  var sig=function(x,p){return parseFloat(x.toPrecision(p||3))};
+
+  // materiaalknoppen
+  var chips=$("chips");
+  MATS.forEach(function(m){
+    var b=document.createElement("button");b.type="button";b.className="chip";b.dataset.n=m.n;
+    b.innerHTML='<span class="sw" style="background:'+m.c+'"></span>'+m.n+' <small>'+nf(m.r,2)+'</small>';
+    b.addEventListener("click",function(){S.r=m.r;S.color=m.c;S.mat=m.n;sync();});
+    chips.appendChild(b);
+  });
+
+  // invoer koppelen
+  [["r",1,120],["l",0.1,10],["a",0.05,10]].forEach(function(k){
+    var key=k[0],s=$(key+"-s"),n=$(key+"-n");
+    s.addEventListener("input",function(){S[key]=parseFloat(s.value);if(key==="r"){S.mat=null}sync(key);});
+    n.addEventListener("input",function(){
+      var v=parseFloat(String(n.value).replace(",","."));
+      if(isFinite(v)&&v>0){n.classList.remove("bad");S[key]=v;if(key==="r"){S.mat=null}sync(key);}
+      else{n.classList.add("bad");}
+    });
+    n.addEventListener("blur",function(){n.classList.remove("bad");n.value=S[key];});
+  });
+
+  function fmtR(R){
+    if(R>=1e3) return nf(sig(R/1e3),3)+" kΩ";
+    if(R>=1) return nf(sig(R),3)+" Ω";
+    if(R>=1e-3) return nf(sig(R*1e3),3)+" mΩ";
+    return nf(sig(R*1e6),3)+" µΩ";
+  }
+  function R(){return S.r*S.l/(S.a*100);} // ρ·10⁻⁸ · l / (A·10⁻⁶)
+
+  function sync(from){
+    ["r","l","a"].forEach(function(k){
+      var ni=$(k+"-n");
+      if(document.activeElement!==ni){ ni.value=sig(S[k],6); }
+      $(k+"-s").value=S[k];
+    });
+    // schuif zichtbaar op bereik klemmen gebeurt vanzelf door de browser
+    var rr=R();
+    $("subst").innerHTML=
+      '= <span class="frac"><span>'+nf(sig(S.r,4))+'·10⁻⁸ × '+nf(sig(S.l,4))+'</span><span>'+nf(sig(S.a,4))+'·10⁻⁶</span></span>';
+    $("rbig").textContent=fmtR(rr);
+    $("rsmall").innerHTML='<i>R</i> = '+nf(sig(rr,4),8)+' Ω &nbsp;·&nbsp; <i>I</i> = '+(function(){var I=1/rr;return I>=1?nf(sig(I,3))+' A':nf(sig(I*1e3,3))+' mA'})()+' bij 1,0 V';
+    Array.prototype.forEach.call(chips.children,function(b){b.setAttribute("aria-pressed",String(b.dataset.n===S.mat));});
+    ensureElectrons();
+  }
+
+  // animatie
+  var cv=$("stage"),ctx=cv.getContext("2d"),W=0,H=300,dpr=1,els=[],last=0;
+  var reduce=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function resize(){
+    dpr=window.devicePixelRatio||1;W=cv.clientWidth;H=cv.clientHeight;
+    cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);
+    ensureElectrons();
+  }
+  function geo(){
+    var avail=Math.max(160,W-170);
+    var lenPx=avail*(0.14+0.86*Math.pow(Math.min(S.l,10)/10,0.6));
+    var d=8+82*Math.sqrt(Math.min(S.a,10)/10);
+    return {x0:70,lenPx:lenPx,d:d,cy:H*0.62};
+  }
+  function ensureElectrons(){
+    var g=geo(),target=Math.max(14,Math.min(300,Math.round(g.lenPx*g.d/110)));
+    while(els.length<target)els.push({x:Math.random(),y:Math.random()*1.7-0.85});
+    if(els.length>target)els.length=target;
+  }
+  function css(v){return getComputedStyle(document.documentElement).getPropertyValue(v).trim();}
+  function shade(hex,amt){
+    var n=parseInt(hex.slice(1),16),r=n>>16,g=(n>>8)&255,b=n&255;
+    var f=function(c){return Math.max(0,Math.min(255,Math.round(c+amt)))};
+    return "rgb("+f(r)+","+f(g)+","+f(b)+")";
+  }
+  function arrow(x1,y,x2,col){
+    ctx.strokeStyle=col;ctx.fillStyle=col;ctx.lineWidth=1.5;
+    ctx.beginPath();ctx.moveTo(x1,y);ctx.lineTo(x2,y);ctx.stroke();
+    var s=x2>x1?1:-1;
+    ctx.beginPath();ctx.moveTo(x2,y);ctx.lineTo(x2-7*s,y-4);ctx.lineTo(x2-7*s,y+4);ctx.closePath();ctx.fill();
+  }
+  function draw(t){
+    var dt=Math.min(0.05,(t-last)/1000||0);last=t;
+    var g=geo(),I=1/R(),sp=Math.max(0,Math.min(1,(Math.log10(I)+3)/6));
+    var v=reduce?0:(14+190*sp);
+    var ink=css("--stage-ink")||"#dfe8f5";
+    ctx.clearRect(0,0,W,H);
+
+    // draad
+    var top=g.cy-g.d/2,x0=g.x0,x1=g.x0+g.lenPx;
+    var grd=ctx.createLinearGradient(0,top,0,top+g.d);
+    grd.addColorStop(0,shade(S.color,60));grd.addColorStop(0.5,S.color);grd.addColorStop(1,shade(S.color,-55));
+    ctx.fillStyle=grd;
+    var rad=Math.min(6,g.d/2);
+    ctx.beginPath();
+    if(ctx.roundRect){ctx.roundRect(x0,top,g.lenPx,g.d,rad);}else{ctx.rect(x0,top,g.lenPx,g.d);}
+    ctx.fill();
+
+    // aansluitleidingen
+    ctx.strokeStyle=ink;ctx.globalAlpha=0.5;ctx.lineWidth=3;
+    ctx.beginPath();ctx.moveTo(24,g.cy);ctx.lineTo(x0,g.cy);ctx.moveTo(x1,g.cy);ctx.lineTo(x1+46,g.cy);ctx.stroke();
+    ctx.globalAlpha=1;
+    ctx.fillStyle=ink;ctx.font="600 15px Instrument Sans, sans-serif";ctx.textAlign="center";
+    ctx.fillText("+",24,g.cy-10);ctx.fillText("−",x1+46,g.cy-10);
+
+    // elektronen (stromen van − naar +, dus naar links; stroomrichting naar rechts)
+    ctx.fillStyle=css("--electron")||"#bfe3ff";
+    ctx.save();ctx.beginPath();ctx.rect(x0,top,g.lenPx,g.d);ctx.clip();
+    for(var i=0;i<els.length;i++){
+      var e=els[i];
+      e.x-=v*dt/g.lenPx; if(e.x<0)e.x+=1;
+      var px=x0+e.x*g.lenPx,py=g.cy+e.y*g.d/2*0.9;
+      ctx.globalAlpha=0.85;ctx.beginPath();ctx.arc(px,py,Math.max(1.4,Math.min(2.6,g.d/14)),0,6.2832);ctx.fill();
+    }
+    ctx.restore();ctx.globalAlpha=1;
+
+    // lengte-maatlijn
+    var my=g.cy+45+10;
+    ctx.strokeStyle=ink;ctx.fillStyle=ink;ctx.globalAlpha=0.9;ctx.lineWidth=1.5;
+    ctx.beginPath();ctx.moveTo(x0,my-5);ctx.lineTo(x0,my+5);ctx.moveTo(x1,my-5);ctx.lineTo(x1,my+5);ctx.stroke();
+    arrow((x0+x1)/2,my,x0+1,ink);arrow((x0+x1)/2,my,x1-1,ink);
+    ctx.font="italic 600 15px Georgia, serif";ctx.textAlign="center";
+    ctx.fillText("l = "+nf(sig(S.l,4))+" m",(x0+x1)/2,my+22);
+    ctx.globalAlpha=1;
+
+    // doorsnede-inzet
+    var ix=W-70,iy=64,ref=45;
+    ctx.strokeStyle=ink;ctx.globalAlpha=0.35;ctx.setLineDash([4,4]);ctx.lineWidth=1;
+    ctx.beginPath();ctx.arc(ix,iy,ref,0,6.2832);ctx.stroke();ctx.setLineDash([]);ctx.globalAlpha=1;
+    var cr=Math.max(1.5,g.d/2);
+    var cg=ctx.createRadialGradient(ix-cr/3,iy-cr/3,cr/6,ix,iy,cr);
+    cg.addColorStop(0,shade(S.color,60));cg.addColorStop(1,shade(S.color,-45));
+    ctx.fillStyle=cg;ctx.beginPath();ctx.arc(ix,iy,cr,0,6.2832);ctx.fill();
+    ctx.fillStyle=ink;ctx.font="italic 600 15px Georgia, serif";ctx.textAlign="center";
+    ctx.fillText("A = "+nf(sig(S.a,3))+" mm²",ix,iy+ref+20);
+    ctx.font="12px Instrument Sans, sans-serif";ctx.globalAlpha=0.6;ctx.textAlign="left";
+    ctx.fillText("Doorsnede (streepjes: 10 mm²)",16,26);
+    ctx.fillText("Stroom I →",16,44);
+    ctx.globalAlpha=1;
+
+    requestAnimationFrame(draw);
+  }
+
+  window.addEventListener("resize",resize);
+  resize();sync();
+  requestAnimationFrame(draw);
+})();
+</script>
+</body>
+</html>
