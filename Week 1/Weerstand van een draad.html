@@ -199,7 +199,7 @@ h1{font-size:1.5rem;margin:0 0 4px;font-weight:600}
   function draw(t){
     var dt=Math.min(0.05,(t-last)/1000||0);last=t;
     var g=geo(),I=1/R(),sp=Math.max(0,Math.min(1,(Math.log10(I)+3)/6));
-    var v=reduce?0:(14+190*sp);
+    var v=(reduce?0.25:1)*(14+190*sp);
     var ink=css("--stage-ink")||"#dfe8f5";
     ctx.clearRect(0,0,W,H);
 
